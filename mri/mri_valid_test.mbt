@@ -1,0 +1,126 @@
+///|
+test "mri/valid/basic long and positional args" {
+  let res = @mri.parse(["foo", "bar", "--type", "ok", "--flag", "baz"])
+  assert_eq(res.args, ["foo", "bar"])
+  assert_eq(res.raw_rest, [])
+  json_inspect(res.options, content={ "type": "ok", "flag": "baz" })
+}
+
+///|
+test "mri/valid/long option with equals and empty value" {
+  let res = @mri.parse(["--foo=bar", "--empty=", "--bare"])
+  assert_eq(res.args, [])
+  json_inspect(res.options, content={ "foo": "bar", "empty": "", "bare": true })
+}
+
+///|
+test "mri/valid/short options and grouped short flags" {
+  let res = @mri.parse(["-a", "-bcd", "val", "-p=8080", "-"])
+  assert_eq(res.args, ["-"])
+  json_inspect(res.options, content={
+    "a": true,
+    "b": true,
+    "c": true,
+    "d": "val",
+    "p": "8080",
+  })
+}
+
+///|
+test "mri/valid/boolean flags push non-bool value back to args" {
+  let cfg = @mri.ParseConfig::new(booleans=["verbose", "f"])
+  let res = @mri.parse(
+    ["--verbose", "build", "-f", "entry.mbt", "--verbose=false"],
+    config=cfg,
+  )
+  assert_eq(res.args, ["build", "entry.mbt"])
+  json_inspect(res.options, content={ "verbose": [true, false], "f": true })
+}
+
+///|
+test "mri/valid/negated flags" {
+  let cfg = @mri.ParseConfig::new(camel_case=true)
+  let res = @mri.parse(["--no-color", "--no-clear-screen"], config=cfg)
+  assert_eq(res.args, [])
+  json_inspect(res.options, content={ "color": false, "clearScreen": false })
+}
+
+///|
+test "mri/valid/double dash passthrough" {
+  let res = @mri.parse(["foo", "--bar", "1", "--", "--baz", "qux"])
+  assert_eq(res.args, ["foo"])
+  assert_eq(res.raw_rest, ["--baz", "qux"])
+  json_inspect(res.options, content={ "bar": "1" })
+}
+
+///|
+test "mri/valid/repeated options become array" {
+  let res = @mri.parse(["--tag", "a", "--tag", "b", "--tag", "c"])
+  json_inspect(res.options, content={ "tag": ["a", "b", "c"] })
+}
+
+///|
+test "mri/valid/aliases propagate bidirectionally and inherit boolean" {
+  let cfg = @mri.ParseConfig::new(
+    alias_map={ "r": ["recursive"], "p": ["port"] },
+    booleans=["recursive"],
+  )
+  let res = @mri.parse(["-r", "dist", "-p", "3000"], config=cfg)
+  assert_eq(res.args, ["dist"])
+  json_inspect(res.options, content={
+    "r": true,
+    "p": "3000",
+    "recursive": true,
+    "port": "3000",
+  })
+}
+
+///|
+test "mri/valid/dot nested objects and array indices" {
+  let cfg = @mri.ParseConfig::new(expand_dot_paths=true)
+  let res = @mri.parse(
+    [
+      "--env.NODE_ENV=prod", "--env.DEBUG", "--list.0", "a", "--list.1", "b", "--nested.arr",
+      "x", "--nested.arr", "y",
+    ],
+    config=cfg,
+  )
+  json_inspect(res.options, content={
+    "env": { "NODE_ENV": "prod", "DEBUG": true },
+    "list": ["a", "b"],
+    "nested": { "arr": ["x", "y"] },
+  })
+}
+
+///|
+test "mri/valid/safe number coercion protects leading zeros and forced strings" {
+  let cfg_default = @mri.ParseConfig::new()
+  let r1 = @mri.parse(["--id", "00123", "--port", "3000"], config=cfg_default)
+  json_inspect(r1.options, content={ "id": "00123", "port": "3000" })
+
+  let cfg_coerce = @mri.ParseConfig::new(coerce_numbers=true, strings=["ver"])
+  let r2 = @mri.parse(
+    [
+      "--id", "00123", "--zero", "0", "--port", "3000", "--rate", "0.5", "--ver",
+      "1.0",
+    ],
+    config=cfg_coerce,
+  )
+  json_inspect(r2.options, content={
+    "id": "00123",
+    "zero": 0,
+    "port": 3000,
+    "rate": 0.5,
+    "ver": "1.0",
+  })
+}
+
+///|
+test "mri/valid/camelcase_option_name only converts before first dot" {
+  assert_eq(@mri.camelcase_option_name("clear-screen"), "clearScreen")
+  assert_eq(
+    @mri.camelcase_option_name("my-env.sub-key-name"),
+    "myEnv.sub-key-name",
+  )
+  assert_eq(@mri.camelcase_option_name("a-b-c"), "aBC")
+}

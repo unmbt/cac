@@ -1,0 +1,19 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "unmbt/cac/examples/json_match"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+#derive(@debug.Debug, @json.FromJson)
+type ServeConfig
+
+// Type aliases
+
+// Traits

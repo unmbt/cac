@@ -1,0 +1,5 @@
+import {
+  "unmbt/cac",
+}
+
+pkgtype(kind: "executable")

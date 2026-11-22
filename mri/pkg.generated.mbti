@@ -1,0 +1,44 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "unmbt/cac/mri"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn camelcase_option_name(String) -> String
+
+pub fn parse(Array[String], config? : ParseConfig) -> ParsedArgv raise MriError
+
+pub fn set_dot_prop(Map[String, @json.Json], Array[String], @json.Json) -> Unit raise MriError
+
+// Errors
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) suberror MriError {
+  DotPathConflict(String)
+}
+pub impl Show for MriError
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct ParseConfig {
+  alias_map : Map[String, Array[String]]
+  booleans : Array[String]
+  strings : Array[String]
+  coerce_numbers : Bool
+  camel_case : Bool
+  expand_dot_paths : Bool
+}
+pub fn ParseConfig::new(alias_map? : Map[String, Array[String]], booleans? : Array[String], strings? : Array[String], coerce_numbers? : Bool, camel_case? : Bool, expand_dot_paths? : Bool) -> Self
+
+#derive(Eq, @debug.Debug, @json.ToJson)
+pub(all) struct ParsedArgv {
+  args : Array[String]
+  raw_rest : Array[String]
+  options : Map[String, @json.Json]
+}
+
+// Type aliases
+
+// Traits
