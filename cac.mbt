@@ -64,10 +64,17 @@ pub fn CAC::option(
   raw_name : String,
   description : String,
   default? : Json,
-  option_type~ : OptionType = OptionType::Auto,
+  option_type~ : OptionType = Auto,
+  negate~ : Bool = true,
 ) -> CAC {
   ignore(
-    self.global_command.option(raw_name, description, default?, option_type~),
+    self.global_command.option(
+      raw_name,
+      description,
+      default?,
+      option_type~,
+      negate~,
+    ),
   )
   self
 }
@@ -135,22 +142,11 @@ fn CAC::mri_parse_for_command(
   argv : Array[String],
   cmd : Command?,
 ) -> (Array[String], Array[String], Map[String, Json]) raise CacError {
-  let cli_options : Array[OptionDef] = []
-  for o in self.global_command.options {
-    cli_options.push(o)
-  }
-  match cmd {
-    Some(c) =>
-      for o in c.options {
-        cli_options.push(o)
-      }
-    None => ()
-  }
+  let cli_options = effective_options(cmd, self.global_command)
 
   let mri_cfg = build_mri_config(cli_options, self.coerce_numbers)
   let parsed = @mri.parse(argv, config=mri_cfg) catch {
-    @mri.MriError::DotPathConflict(path) =>
-      raise CacError::DotPathConflict(path)
+    DotPathConflict(path) => raise DotPathConflict(path)
   }
 
   let options_map : Map[String, Json] = Map([])
@@ -179,16 +175,11 @@ fn CAC::mri_parse_for_command(
     if key.contains(".") {
       let parts = key.split(".").map(fn(sv) { sv.to_owned() }).collect()
       @mri.set_dot_prop(options_map, parts, val) catch {
-        @mri.MriError::DotPathConflict(path) =>
-          raise CacError::DotPathConflict(path)
+        DotPathConflict(path) => raise DotPathConflict(path)
       }
     } else {
       options_map[key] = val
     }
-  }
-
-  for opt in cli_options {
-    apply_option_type(options_map, opt)
   }
 
   (parsed.args, parsed.raw_rest, options_map)
@@ -284,9 +275,7 @@ pub fn CAC::parse(
     if run {
       println(text)
     }
-    self.matched_command = None
-    self.matched_command_name_val = None
-    return ParseOutcome::Help(text)
+    return Help(text)
   }
 
   if self.show_version_on_exit &&
@@ -298,24 +287,34 @@ pub fn CAC::parse(
     }
     self.matched_command = None
     self.matched_command_name_val = None
-    return ParseOutcome::Version(text)
+    return Version(text)
   }
 
-  // Stage 3b: Validation & Context binding
-  let options_json = Json::object(final_opts)
+  // Stage 3b: Validation, option-type coercion & Context binding
   let ctx : Context = match matched_cmd {
     Some(cmd) => {
       cmd.check_unknown_options(final_opts, self.global_command)
       cmd.check_option_value(final_opts, self.global_command)
+      for opt in effective_options(Some(cmd), self.global_command) {
+        apply_option_type(final_opts, opt)
+      }
       cmd.check_required_args(final_args)
       cmd.check_unused_args(final_args)
       let cmd_name = match matched_name {
         Some(n) => n
         None => cmd.name
       }
-      cmd.bind_context(cmd_name, final_args, final_rest, options_json)
+      cmd.bind_context(
+        cmd_name,
+        final_args,
+        final_rest,
+        Json::object(final_opts),
+      )
     }
-    None =>
+    None => {
+      for opt in effective_options(None, self.global_command) {
+        apply_option_type(final_opts, opt)
+      }
       {
         command_name: "",
         args: final_args,
@@ -323,8 +322,9 @@ pub fn CAC::parse(
         variadic_name: None,
         variadic_args: [],
         raw_rest: final_rest,
-        options: options_json,
+        options: Json::object(final_opts),
       }
+    }
   }
 
   self.last_context = Some(ctx)
@@ -334,7 +334,7 @@ pub fn CAC::parse(
     self.run_matched_command()
   }
 
-  ParseOutcome::Matched(ctx)
+  Matched(ctx)
 }
 
 ///|
@@ -344,7 +344,7 @@ pub fn CAC::run_matched_command(self : CAC) -> Unit raise CacError {
       match cmd.command_action {
         Some(action_fn) =>
           action_fn(ctx) catch {
-            err => raise CacError::ActionError(err.to_string())
+            err => raise ActionError(err.to_string())
           }
         None => ()
       }

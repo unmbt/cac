@@ -55,7 +55,7 @@ test "json pattern matching and decode" {
   |> ignore
 
   match cli.parse(argv=["build", "--target", "native"], run=false) {
-    @cac.ParseOutcome::Matched(ctx) => {
+    Matched(ctx) => {
       match ctx.options {
         { "minify": True, "target": String(t), .. } => assert_eq(t, "native")
         _ => fail("unexpected options")

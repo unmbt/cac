@@ -81,7 +81,7 @@ fn set_nested_value(
     Array(arr) => {
       let idx = match parse_array_index(key) {
         Some(i) => i
-        None => raise MriError::DotPathConflict(full_path)
+        None => raise DotPathConflict(full_path)
       }
       while arr.length() <= idx {
         arr.push(Json::null())
@@ -105,7 +105,7 @@ fn set_nested_value(
       arr[idx] = updated
       Json::array(arr)
     }
-    _ => raise MriError::DotPathConflict(full_path)
+    _ => raise DotPathConflict(full_path)
   }
 }
 

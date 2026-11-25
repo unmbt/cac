@@ -110,9 +110,12 @@ pub fn Command::option(
   raw_name : String,
   description : String,
   default? : Json,
-  option_type~ : OptionType = OptionType::Auto,
+  option_type~ : OptionType = Auto,
+  negate~ : Bool = true,
 ) -> Command {
-  try OptionDef::parse(raw_name, description, default, option_type) catch {
+  try
+    OptionDef::parse(raw_name, description, default, option_type, negate)
+  catch {
     err => self.dsl_errors.push(err)
   } noraise {
     opt => self.options.push(opt)
@@ -128,13 +131,13 @@ pub fn Command::alias_name(self : Command, name : String) -> Command {
 
 ///|
 pub fn Command::example(self : Command, text : String) -> Command {
-  self.examples.push(ExampleItem::Text(text))
+  self.examples.push(Text(text))
   self
 }
 
 ///|
 pub fn Command::example_fn(self : Command, f : (String) -> String) -> Command {
-  self.examples.push(ExampleItem::Fn(f))
+  self.examples.push(Fn(f))
   self
 }
 
@@ -158,9 +161,40 @@ fn Command::is_default_command(self : Command) -> Bool {
 }
 
 ///|
-fn Command::has_option(self : Command, name : String) -> Bool {
+fn effective_options(cmd : Command?, global_cmd : Command) -> Array[OptionDef] {
+  let out : Array[OptionDef] = []
+  match cmd {
+    None =>
+      for o in global_cmd.options {
+        out.push(o)
+      }
+    Some(c) => {
+      let cmd_names : Map[String, Bool] = Map([])
+      for o in c.options {
+        for n in o.names {
+          cmd_names[n] = true
+        }
+      }
+      for g in global_cmd.options {
+        if !cmd_names.contains(g.name) {
+          let remaining_names = g.names.filter(fn(n) { !cmd_names.contains(n) })
+          if !remaining_names.is_empty() {
+            out.push({ ..g, names: remaining_names, })
+          }
+        }
+      }
+      for o in c.options {
+        out.push(o)
+      }
+    }
+  }
+  out
+}
+
+///|
+fn options_has_name(opts : Array[OptionDef], name : String) -> Bool {
   let root = option_root_name(name)
-  for opt in self.options {
+  for opt in opts {
     if opt.names.contains(root) {
       return true
     }
@@ -177,10 +211,11 @@ fn Command::check_unknown_options(
   if self.allow_unknown {
     return
   }
+  let all_opts = effective_options(Some(self), global_cmd)
   for name, _ in options_map {
-    if name != "--" && !self.has_option(name) && !global_cmd.has_option(name) {
+    if name != "--" && !options_has_name(all_opts, name) {
       let flag = if name.length() > 1 { "--\{name}" } else { "-\{name}" }
-      raise CacError::UnknownOption(flag)
+      raise UnknownOption(flag)
     }
   }
 }
@@ -191,18 +226,12 @@ fn Command::check_option_value(
   options_map : Map[String, Json],
   global_cmd : Command,
 ) -> Unit raise CacError {
-  let all_opts : Array[OptionDef] = []
-  for o in global_cmd.options {
-    all_opts.push(o)
-  }
-  for o in self.options {
-    all_opts.push(o)
-  }
+  let all_opts = effective_options(Some(self), global_cmd)
   for opt in all_opts {
     if opt.required == Some(true) {
       let root = option_root_name(opt.name)
       match options_map.get(root) {
-        Some(True) => raise CacError::MissingOptionValue(opt.raw_name)
+        Some(True) => raise MissingOptionValue(opt.raw_name)
         Some(False) => {
           let mut has_negated = false
           for other in all_opts {
@@ -211,7 +240,7 @@ fn Command::check_option_value(
             }
           }
           if !has_negated {
-            raise CacError::MissingOptionValue(opt.raw_name)
+            raise MissingOptionValue(opt.raw_name)
           }
         }
         _ => ()
@@ -232,7 +261,7 @@ fn Command::check_required_args(
     }
   }
   if args.length() < min_count {
-    raise CacError::MissingRequiredArgs(
+    raise MissingRequiredArgs(
       command=self.raw_name,
       expected=min_count,
       actual=args.length(),
@@ -255,7 +284,7 @@ fn Command::check_unused_args(
     for i in self.args.length()..<args.length() {
       extra.push(args[i])
     }
-    raise CacError::UnusedArgs(command=self.raw_name, args=extra)
+    raise UnusedArgs(command=self.raw_name, args=extra)
   }
 }
 

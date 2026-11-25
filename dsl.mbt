@@ -39,7 +39,7 @@ fn parse_command_dsl(
   while i < chars.length() {
     let ch = chars[i]
     if ch == '>' || ch == ']' {
-      raise CacError::InvalidDsl(
+      raise InvalidDsl(
         "Unexpected closing bracket `\{ch}` in command `\{raw_name}`",
       )
     }
@@ -50,12 +50,12 @@ fn parse_command_dsl(
       let mut j = start
       while j < chars.length() && chars[j] != close_ch {
         if chars[j] == '<' || chars[j] == '[' {
-          raise CacError::InvalidDsl("Nested bracket in command `\{raw_name}`")
+          raise InvalidDsl("Nested bracket in command `\{raw_name}`")
         }
         j += 1
       }
       if j >= chars.length() {
-        raise CacError::InvalidDsl("Unclosed bracket in command `\{raw_name}`")
+        raise InvalidDsl("Unclosed bracket in command `\{raw_name}`")
       }
       let inner = raw_name[start:j].trim().to_owned()
       let (variadic, value) = if inner.has_prefix("...") {
@@ -64,22 +64,20 @@ fn parse_command_dsl(
         (false, inner)
       }
       if value.is_empty() {
-        raise CacError::InvalidDsl(
-          "Empty argument name in command `\{raw_name}`",
-        )
+        raise InvalidDsl("Empty argument name in command `\{raw_name}`")
       }
       if seen_variadic {
-        raise CacError::InvalidDsl(
+        raise InvalidDsl(
           "Variadic argument must be last in command `\{raw_name}`",
         )
       }
       if required && seen_optional {
-        raise CacError::InvalidDsl(
+        raise InvalidDsl(
           "Required argument `<\{value}>` cannot follow an optional argument in command `\{raw_name}`",
         )
       }
       if seen.contains(value) {
-        raise CacError::InvalidDsl(
+        raise InvalidDsl(
           "Duplicate argument name `\{value}` in command `\{raw_name}`",
         )
       }
@@ -108,7 +106,7 @@ fn validate_option_brackets(raw_name : String) -> (Bool?, Bool) raise CacError {
   while i < chars.length() {
     let ch = chars[i]
     if ch == '>' || ch == ']' {
-      raise CacError::InvalidDsl(
+      raise InvalidDsl(
         "Unexpected closing bracket `\{ch}` in option `\{raw_name}`",
       )
     }
@@ -119,18 +117,16 @@ fn validate_option_brackets(raw_name : String) -> (Bool?, Bool) raise CacError {
       let mut j = start
       while j < chars.length() && chars[j] != close_ch {
         if chars[j] == '<' || chars[j] == '[' {
-          raise CacError::InvalidDsl("Nested bracket in option `\{raw_name}`")
+          raise InvalidDsl("Nested bracket in option `\{raw_name}`")
         }
         j += 1
       }
       if j >= chars.length() {
-        raise CacError::InvalidDsl("Unclosed bracket in option `\{raw_name}`")
+        raise InvalidDsl("Unclosed bracket in option `\{raw_name}`")
       }
       let inner = raw_name[start:j].trim().to_owned()
       if inner.is_empty() {
-        raise CacError::InvalidDsl(
-          "Empty value placeholder in option `\{raw_name}`",
-        )
+        raise InvalidDsl("Empty value placeholder in option `\{raw_name}`")
       }
       if found_required is None {
         found_required = Some(required)
@@ -160,12 +156,13 @@ fn strip_leading_dashes(s : String) -> String {
 ///|
 fn parse_option_dsl(
   raw_name : String,
+  negate : Bool,
 ) -> (String, Array[String], Bool, Bool?, Bool) raise CacError {
   let (required, is_boolean) = validate_option_brackets(raw_name)
   let cleaned = raw_name.replace_all(old=".*", new="")
   let head = remove_brackets(cleaned)
   if head.is_empty() {
-    raise CacError::InvalidDsl("Empty option name in `\{raw_name}`")
+    raise InvalidDsl("Empty option name in `\{raw_name}`")
   }
 
   let mut negated = false
@@ -173,18 +170,18 @@ fn parse_option_dsl(
   for part_view in head.split(",") {
     let trimmed = part_view.trim().to_owned()
     let mut name = strip_leading_dashes(trimmed)
-    if name.has_prefix("no-") {
+    if negate && name.has_prefix("no-") {
       negated = true
       name = name[3:].to_owned()
     }
     if name.is_empty() {
-      raise CacError::InvalidDsl("Invalid option flag in `\{raw_name}`")
+      raise InvalidDsl("Invalid option flag in `\{raw_name}`")
     }
     names.push(@mri.camelcase_option_name(name))
   }
 
   if names.is_empty() {
-    raise CacError::InvalidDsl("No option names found in `\{raw_name}`")
+    raise InvalidDsl("No option names found in `\{raw_name}`")
   }
 
   names.sort_by(fn(a, b) { a.length().compare(b.length()) })

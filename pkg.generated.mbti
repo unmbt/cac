@@ -32,7 +32,7 @@ pub fn CAC::example_fn(Self, (String) -> String) -> Self
 pub fn CAC::help(Self, callback? : (Array[HelpSection]) -> Array[HelpSection]) -> Self
 pub fn CAC::matched_command_name(Self) -> String?
 pub fn CAC::name(Self) -> String
-pub fn CAC::option(Self, String, String, default? : @json.Json, option_type? : OptionType) -> Self
+pub fn CAC::option(Self, String, String, default? : @json.Json, option_type? : OptionType, negate? : Bool) -> Self
 pub fn CAC::output_help(Self) -> Unit
 pub fn CAC::output_version(Self) -> Unit
 pub fn CAC::parse(Self, argv? : Array[String], run? : Bool) -> ParseOutcome raise CacError
@@ -52,7 +52,7 @@ pub fn Command::allow_unknown_options(Self) -> Self
 pub fn Command::example(Self, String) -> Self
 pub fn Command::example_fn(Self, (String) -> String) -> Self
 pub fn Command::ignore_option_default_value(Self) -> Self
-pub fn Command::option(Self, String, String, default? : @json.Json, option_type? : OptionType) -> Self
+pub fn Command::option(Self, String, String, default? : @json.Json, option_type? : OptionType, negate? : Bool) -> Self
 pub fn Command::render_help(Self) -> String
 pub fn Command::usage(Self, String) -> Self
 

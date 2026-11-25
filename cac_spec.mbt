@@ -96,6 +96,7 @@ declare pub fn CAC::option(
   description : String,
   default? : Json,
   option_type? : OptionType,
+  negate? : Bool,
 ) -> CAC
 
 ///|
@@ -177,6 +178,7 @@ declare pub fn Command::option(
   description : String,
   default? : Json,
   option_type? : OptionType,
+  negate? : Bool,
 ) -> Command
 
 ///|

@@ -3,7 +3,7 @@ test "cac/valid/basic global usage without commands" {
   let cli = @cac.new(name="my-cli")
   cli.option("--type <type>", "Choose a project type") |> ignore
   match cli.parse(argv=["foo", "bar", "--type", "ok", "command"], run=false) {
-    @cac.ParseOutcome::Matched(ctx) => {
+    Matched(ctx) => {
       assert_eq(ctx.command_name, "")
       assert_eq(ctx.args, ["foo", "bar", "command"])
       assert_eq(ctx.string("type"), Some("ok"))
@@ -33,7 +33,7 @@ test "cac/valid/subcommand with required, variadic args, alias, and action" {
   |> ignore
 
   match cli.parse(argv=["remove", "./dist", "a", "b", "-r"]) {
-    @cac.ParseOutcome::Matched(ctx) => {
+    Matched(ctx) => {
       assert_eq(ctx.command_name, "remove")
       assert_eq(cli.matched_command_name(), Some("remove"))
       assert_eq(captured_dir, "./dist")
@@ -59,7 +59,7 @@ test "cac/valid/stage1 resolves command-specific option types with same flag" {
 
   // In `build`, `-p` is boolean so `app.mbt` is positional arg `entry`
   match cli.parse(argv=["-p", "build", "app.mbt"], run=false) {
-    @cac.ParseOutcome::Matched(ctx) => {
+    Matched(ctx) => {
       assert_eq(ctx.command_name, "build")
       assert_eq(ctx.arg("entry"), Some("app.mbt"))
       assert_eq(ctx.bool("prod"), true)
@@ -69,7 +69,7 @@ test "cac/valid/stage1 resolves command-specific option types with same flag" {
 
   // In `serve`, `-p` takes a value so `8080` is port, not command name
   match cli.parse(argv=["-p", "8080", "serve"], run=false) {
-    @cac.ParseOutcome::Matched(ctx) => {
+    Matched(ctx) => {
       assert_eq(ctx.command_name, "serve")
       assert_eq(ctx.int("port"), Some(8080))
     }
@@ -114,7 +114,7 @@ test "cac/valid/negated options default true and coexist with valued option" {
   |> ignore
 
   match cli.parse(argv=["--foo", "hello", "--bar"], run=false) {
-    @cac.ParseOutcome::Matched(ctx) => {
+    Matched(ctx) => {
       assert_eq(ctx.string("foo"), Some("hello"))
       assert_eq(ctx.bool("bar"), true)
       assert_eq(ctx.bool("clearScreen"), true)
@@ -130,8 +130,7 @@ test "cac/valid/negated options default true and coexist with valued option" {
   .option("--no-config", "Disable config file")
   |> ignore
   match cli2.parse(argv=["run", "--no-config"], run=false) {
-    @cac.ParseOutcome::Matched(ctx) =>
-      assert_eq(ctx.bool("config", default=true), false)
+    Matched(ctx) => assert_eq(ctx.bool("config", default=true), false)
     _ => fail("Expected Matched")
   }
 }
@@ -140,7 +139,7 @@ test "cac/valid/negated options default true and coexist with valued option" {
 test "cac/valid/double dashes passthrough" {
   let cli = @cac.new()
   match cli.parse(argv=["foo", "bar", "--", "npm", "test"], run=false) {
-    @cac.ParseOutcome::Matched(ctx) => {
+    Matched(ctx) => {
       assert_eq(ctx.args, ["foo", "bar"])
       assert_eq(ctx.raw_rest, ["npm", "test"])
       json_inspect(ctx.options, content={ "--": ["npm", "test"] })
@@ -154,13 +153,13 @@ test "cac/valid/dot nested options and array option types" {
   let cli = @cac.new()
   cli
   .option("--type <type>", "Choose type", default=Json::string("node"))
-  .option("--externals <ext>", "Externals", option_type=@cac.OptionType::Array)
+  .option("--externals <ext>", "Externals", option_type=Array)
   .option("--scale [level]", "Scaling level")
   |> ignore
 
   // Omitted array option must not materialize in options
   match cli.parse(argv=["--type", "node"], run=false) {
-    @cac.ParseOutcome::Matched(ctx) => {
+    Matched(ctx) => {
       assert_eq(ctx.has("externals"), false)
       assert_eq(ctx.string("type"), Some("node"))
     }
@@ -169,7 +168,7 @@ test "cac/valid/dot nested options and array option types" {
 
   match
     cli.parse(argv=["--externals.env.prod", "production", "--scale"], run=false) {
-    @cac.ParseOutcome::Matched(ctx) => {
+    Matched(ctx) => {
       json_inspect(ctx.get("externals").unwrap(), content=[
         { "env": { "prod": "production" } },
       ])
@@ -180,8 +179,7 @@ test "cac/valid/dot nested options and array option types" {
 
   match
     cli.parse(argv=["--externals", "foo", "--externals", "bar"], run=false) {
-    @cac.ParseOutcome::Matched(ctx) =>
-      assert_eq(ctx.strings("externals"), ["foo", "bar"])
+    Matched(ctx) => assert_eq(ctx.strings("externals"), ["foo", "bar"])
     _ => fail("Expected Matched")
   }
 }
@@ -197,7 +195,7 @@ test "cac/valid/ignore_option_default_value and allow_unknown_options" {
   |> ignore
 
   match cli.parse(argv=["build", "--extra", "123"], run=false) {
-    @cac.ParseOutcome::Matched(ctx) => {
+    Matched(ctx) => {
       assert_eq(ctx.has("type"), false)
       assert_eq(ctx.string("extra"), Some("123"))
     }
@@ -223,13 +221,13 @@ test "cac/valid/json pattern matching and FromJson decode" {
     "--port <port>",
     "Port",
     default=Json::number(8080.0),
-    option_type=@cac.OptionType::Number,
+    option_type=Number,
   )
   .option("--debug", "Debug mode", default=Json::boolean(false))
   |> ignore
 
   match cli.parse(argv=["start", "--port", "3000", "--debug"], run=false) {
-    @cac.ParseOutcome::Matched(ctx) => {
+    Matched(ctx) => {
       match ctx.options {
         { "host": String(h), "port": Number(p, ..), "debug": True, .. } => {
           assert_eq(h, "127.0.0.1")
@@ -255,4 +253,92 @@ test "cac/valid/run_matched_command after parse run=false" {
   assert_eq(called, false)
   cli.run_matched_command()
   assert_eq(called, true)
+}
+
+///|
+test "cac/valid/kebab-case booleans, negate=false, option shadowing, and bare dash" {
+  let cli = @cac.new(name="moonset")
+  cli
+  .option("--format <fmt>", "Format", option_type=String)
+  .help()
+  .version("0.3.0", custom_flags="-V, --version")
+  |> ignore
+
+  cli.command("version", description="Bump").option("--dry-run", "Dry run")
+  |> ignore
+  cli
+  .command("pre [action] [tag]", description="Prerelease")
+  .option("--initial-version", "Initial version")
+  |> ignore
+  cli
+  .command("publish", description="Publish")
+  .option("--tag <dist-tag>", "Dist tag", option_type=String)
+  .option("--no-tag", "Skip git tag", negate=false)
+  |> ignore
+  cli
+  .command("publish-plan", description="Plan")
+  .option("--output <path>", "Output path", option_type=String)
+  |> ignore
+  cli
+  .command("release-notes", description="Notes")
+  .option("--version <ver>", "Target version", option_type=String)
+  |> ignore
+
+  // Kebab-case boolean before subcommand and before positional arg
+  match cli.parse(argv=["--dry-run", "version"], run=false) {
+    Matched(ctx) => {
+      assert_eq(ctx.command_name, "version")
+      assert_eq(ctx.bool("dryRun"), true)
+    }
+    _ => fail("Expected version Matched")
+  }
+  match
+    cli.parse(argv=["pre", "--initial-version", "enter", "alpha"], run=false) {
+    Matched(ctx) => {
+      assert_eq(ctx.command_name, "pre")
+      assert_eq(ctx.arg("action"), Some("enter"))
+      assert_eq(ctx.arg("tag"), Some("alpha"))
+      assert_eq(ctx.bool("initialVersion"), true)
+    }
+    _ => fail("Expected pre Matched")
+  }
+
+  // Literal `--no-tag` (`negate=false`) coexists with `--tag <dist-tag>` in both orders
+  match cli.parse(argv=["publish", "--tag", "next", "--no-tag"], run=false) {
+    Matched(ctx) => {
+      assert_eq(ctx.string("tag"), Some("next"))
+      assert_eq(ctx.bool("noTag"), true)
+    }
+    _ => fail("Expected publish Matched")
+  }
+  match cli.parse(argv=["publish", "--no-tag", "--tag", "next"], run=false) {
+    Matched(ctx) => {
+      assert_eq(ctx.string("tag"), Some("next"))
+      assert_eq(ctx.bool("noTag"), true)
+    }
+    _ => fail("Expected publish Matched (reordered)")
+  }
+
+  // Subcommand `--version <ver>` overrides global `-V, --version`
+  match cli.parse(argv=["release-notes", "--version", "0.1.0"], run=false) {
+    Matched(ctx) => {
+      assert_eq(ctx.command_name, "release-notes")
+      assert_eq(ctx.string("version"), Some("0.1.0"))
+    }
+    _ => fail("Expected release-notes Matched")
+  }
+  match cli.parse(argv=["-V"], run=false) {
+    Version(text) => assert_eq(text, "moonset/0.3.0")
+    _ => fail("Expected global -V Version")
+  }
+  match cli.parse(argv=["--version"], run=false) {
+    Version(text) => assert_eq(text, "moonset/0.3.0")
+    _ => fail("Expected global --version Version")
+  }
+
+  // Bare `-` accepted as option value
+  match cli.parse(argv=["publish-plan", "--output", "-"], run=false) {
+    Matched(ctx) => assert_eq(ctx.string("output"), Some("-"))
+    _ => fail("Expected publish-plan Matched")
+  }
 }

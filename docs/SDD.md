@@ -23,12 +23,12 @@
 1. **停止解析标记 `--`**：
    - 遇到独立 token `"--"` 时停止 flag 扫描，其后所有参数原样进入 `ParsedArgv.raw_rest`。
 2. **位置参数**：
-   - 不以 `-` 开头，或仅为单字符 `"-"` 的 token，归入 `ParsedArgv.args`。
+   - 不以 `-` 开头，或仅为单字符 `"-"` 的 token，归入 `ParsedArgv.args`；但对于非布尔选项，紧随其后的独立 `"-"`（如 `--output -`）允许作为该选项的值，而布尔选项仍会将 `"-"` 推回 `ParsedArgv.args`。
    - 以 `-` 开头且其后为数字（如 `"-1"`、`"-3.14"`）且未注册对应短选项时：按标准 CLI 习惯若不在短选项中可作为值，而作为独立 flag token 时按 `mri` 规则解析（在 `--foo -1` 中，若前一个 flag 需要值，以 `-` 开头的下一个 token 在 `mri` 中视为新 flag 除非通过 `--foo=-1` 传递）。
 3. **长选项 (`--name`)**：
-   - `--foo` → 若下一个 token 存在且不以 `-` 开头，则消耗为值（除非 `foo` 为布尔选项）；否则值为 `true`。
+   - `--foo` → 若下一个 token 存在且不以 `-` 开头（或为独立 `"-"`），则消耗为值（除非 `foo` 为布尔选项）；否则值为 `true`。
    - `--foo=bar` → 值为 `"bar"`；`--foo=` → 值为 `""`（空字符串）。
-   - `--no-foo` → 将 `foo` 设为 `false`（不消耗后续 token）。
+   - `--no-foo` → 默认将 `foo` 设为 `false`（不消耗后续 token）；但当 `no-foo`（或其 camelCase 等价键 `noFoo`）显式列在 `booleans` 或 `strings` 中时，不作取反处理，按普通字面选项解析（如 `noFoo: true`），避免与同名 `--foo <val>` 冲突。
 4. **短选项与短选项组合 (`-a`, `-abc`)**：
    - `-a` 等价于单字符选项 `a`。
    - `-abc` 拆分为 `a`、`b`、`c`：前 `n-1` 个（`a`, `b`）赋值为 `true`，仅最后一个（`c`）按与长选项相同的规则取值（支持 `-abc=val` 或 `-abc val`）。
@@ -41,7 +41,7 @@
 7. **别名传递与双向同步**：
    - `alias_map` 中的任意别名组在解析前做双向闭包展开；`booleans` 与 `strings` 同步传播到组内全部别名；解析结束后将已赋值的键同步复制到其所有别名键。
 8. **键名转换与点号嵌套**：
-   - 当 `camel_case = true` 时，仅将第一个 `.` 之前的 kebab-case 转为 camelCase（例如 `clear-screen.foo-bar` → `clearScreen.foo-bar`）。
+   - 当 `camel_case = true` 时，仅将第一个 `.` 之前的 kebab-case 转为 camelCase（例如 `clear-screen.foo-bar` → `clearScreen.foo-bar`）；同时 `alias_map`、`booleans` 与 `strings` 中的键和 CLI 传入的 kebab-case flag 均统一规范化后再匹配，确保 kebab-case 与 camelCase 行为一致。
    - 当 `expand_dot_paths = true` 时，含 `.` 的键按 `set_dot_prop` 写入嵌套 `Json::Object`；若下一段为非负整数索引（如 `list.0`、`list.1`），自动构造或扩展 `Json::Array`。
    - 若对标量值继续写入子路径（例如 `--a=1 --a.b=2`），抛出 `MriError::DotPathConflict`。
 9. **安全数字转换 (`coerce_numbers`)**：
@@ -66,7 +66,7 @@
 #### 选项签名 DSL
 格式：`[-short, ]--long[.*] [<reqVal> | [optVal]]`
 - 逗号 `,` 分隔多个短/长选项名，自动去除前导 `-`/`--` 及 `.*` 标记。
-- 若选项名以 `no-` 开头：标记 `negated = true`、去除 `no-` 前缀；若未显式提供 `default`，默认回填 `default = Json::boolean(true)`。
+- 若选项名以 `no-` 开头且 `negate = true`（默认值）：标记 `negated = true`、去除 `no-` 前缀；若未显式提供 `default`，默认回填 `default = Json::boolean(true)`。当 `CAC::option` / `Command::option` 传入 `negate = false` 时，保留字面 `no*` 名称（如 `--no-tag` → `noTag`）且不自动回填 `default = true`，允许与 `--tag <val>` 安全共存。
 - 选项名按长度升序排序，最长名称作为规范名 `name`，其余为别名。
 - 括号语义：
   - 含 `<...>` → `required = Some(true)`，`is_boolean = false`（传递该选项时必须提供非布尔值，除非存在同名 `--no-xxx` 且用户显式传递 `--no-xxx`）。
@@ -81,7 +81,7 @@
 1. **Stage 1（DSL 检查与命令预匹配）**：
    - 若全局选项、任意子命令或其选项存在暂存的 DSL 错误，立即 `raise CacError::InvalidDsl`。
    - 读取 `argv`：显式传入 `Some(args)` 直接作为用户参数；省略 `None` 时读取 `@env.args()`（JS 跳过前 2 项、非 JS 跳过前 1 项并自动提取程序名）。
-   - 依次使用每个命令合并全局选项后的 `mri` 配置预解析 `argv`：若首个位置参数命中 `command.is_matched(name)`，则锁定该命令并消费首个位置参数。
+   - 依次使用每个命令合并全局选项后的 `mri` 配置预解析 `argv`：若首个位置参数命中 `command.is_matched(name)`，则锁定该命令并消费首个位置参数；子命令声明的同名选项会覆盖全局选项（包括 `mri` 配置、校验与 `render_help`）。
    - 若未命中任何具名子命令，查找默认命令（`name == ""` 或别名含 `"!"`）；仍未命中则进入纯全局解析模式。
 2. **Stage 2（选项构建、默认值与类型变换）**：
    - 将 `--` 后透传参数同时写入 `Context.raw_rest` 与 `options["--"]`。
@@ -90,7 +90,7 @@
      - **仅当该选项在本次输入中实际出现**（或有默认值）时才规范化为数组；省略的数组选项**不得**落键。
    - 当 `--foo [val]` 与 `--no-foo` 共存时，`mri` 不将 `foo` 标记为 boolean，确保 `--foo bar` 正确消耗 `bar`。
 3. **Stage 3（Help/Version 短路、校验与参数绑定）**：
-   - 若启用 `cli.help()` 且 `options["help"] == true`：短路返回 `ParseOutcome::Help(text)`（`run=true` 时同步 `println(text)`），不执行命令校验与 action。
+   - 若启用 `cli.help()` 且 `options["help"] == true`：短路返回 `ParseOutcome::Help(text)`（`run=true` 时同步 `println(text)`），不执行命令校验与 action；若已匹配子命令则保留 `matched_command_name()`（同时保持 `last_context = None`，使 `run_matched_command()` 仍为安全空操作）。
    - 若启用 `cli.version(...)` 且 `options["version"] == true` 且未命中具名子命令：短路返回 `ParseOutcome::Version(text)`（`run=true` 时同步 `println(text)`）。
    - 若命中命令（具名子命令或默认命令），执行全部四项校验（无论 `run=true` 还是 `run=false`）：
      1. 未知选项检测（除非命令启用 `allow_unknown_options`）→ `UnknownOption`

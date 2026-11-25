@@ -16,7 +16,7 @@ fn main {
     "--port <port>",
     "Listen port",
     default=Json::number(3000.0),
-    option_type=@cac.OptionType::Number,
+    option_type=Number,
   )
   .option("--debug", "Enable debug mode", default=Json::boolean(false))
   .action(ctx => {

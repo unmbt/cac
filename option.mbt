@@ -17,8 +17,11 @@ fn OptionDef::parse(
   description : String,
   default_val : Json?,
   option_type : OptionType,
+  negate : Bool,
 ) -> OptionDef raise CacError {
-  let (name, names, negated, required, is_boolean) = parse_option_dsl(raw_name)
+  let (name, names, negated, required, is_boolean) = parse_option_dsl(
+    raw_name, negate,
+  )
   let effective_default = match (negated, default_val) {
     (true, None) => Some(Json::boolean(true))
     (_, d) => d
@@ -63,7 +66,7 @@ fn build_mri_config(
       alias_map[opt.names[0]] = rest
     }
 
-    let treat_as_bool = opt.is_boolean || opt.option_type == OptionType::Bool
+    let treat_as_bool = opt.is_boolean || opt.option_type == Bool
     if treat_as_bool {
       if opt.negated {
         let mut has_valued_same_name = false
@@ -84,8 +87,7 @@ fn build_mri_config(
       }
     }
 
-    if opt.option_type == OptionType::String ||
-      opt.option_type == OptionType::Strings {
+    if opt.option_type == String || opt.option_type == Strings {
       strings.push(opt.names[0])
     }
   }
@@ -144,21 +146,21 @@ fn apply_option_type(options_map : Map[String, Json], opt : OptionDef) -> Unit {
     None => ()
     Some(val) => {
       let transformed : Json = match opt.option_type {
-        OptionType::Auto => val
-        OptionType::String => coerce_json_to_string(val)
-        OptionType::Number => coerce_json_to_number(val)
-        OptionType::Bool => coerce_json_to_bool(val)
-        OptionType::Array =>
+        Auto => val
+        String => coerce_json_to_string(val)
+        Number => coerce_json_to_number(val)
+        Bool => coerce_json_to_bool(val)
+        Array =>
           match val {
             Array(_) => val
             other => Json::array([other])
           }
-        OptionType::Strings =>
+        Strings =>
           match val {
             Array(arr) => Json::array(arr.map(coerce_json_to_string))
             other => Json::array([coerce_json_to_string(other)])
           }
-        OptionType::Numbers =>
+        Numbers =>
           match val {
             Array(arr) => Json::array(arr.map(coerce_json_to_number))
             other => Json::array([coerce_json_to_number(other)])

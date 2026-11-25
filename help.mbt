@@ -87,24 +87,25 @@ pub fn Command::render_help(self : Command) -> String {
     })
   }
 
-  let raw_opts : Array[OptionDef] = []
+  let opts : Array[OptionDef] = []
   if self.is_global {
     for o in global_cmd.options {
-      raw_opts.push(o)
+      opts.push(o)
     }
   } else {
+    let cmd_names : Map[String, Bool] = Map([])
     for o in self.options {
-      raw_opts.push(o)
+      opts.push(o)
+      for n in o.names {
+        cmd_names[n] = true
+      }
     }
-    for o in global_cmd.options {
-      raw_opts.push(o)
+    for g in global_cmd.options {
+      if !cmd_names.contains(g.name) &&
+        (self.is_default_command() || g.name != "version") {
+        opts.push(g)
+      }
     }
-  }
-
-  let opts : Array[OptionDef] = if !self.is_global && !self.is_default_command() {
-    raw_opts.filter(fn(o) { o.name != "version" })
-  } else {
-    raw_opts
   }
 
   if !opts.is_empty() {
@@ -122,8 +123,8 @@ pub fn Command::render_help(self : Command) -> String {
   if !self.examples.is_empty() {
     let ex_lines = self.examples.map(fn(ex) {
       match ex {
-        ExampleItem::Text(s) => s
-        ExampleItem::Fn(f) => f(bin)
+        Text(s) => s
+        Fn(f) => f(bin)
       }
     })
     sections.push({ title: Some("Examples"), body: ex_lines.join("\n"), })

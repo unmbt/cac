@@ -151,9 +151,20 @@ pub fn parse(
   argv : Array[String],
   config~ : ParseConfig = ParseConfig::new(),
 ) -> ParsedArgv raise MriError {
-  let aliases = build_alias_closure(config.alias_map)
-  let booleans_set = expand_flag_set(config.booleans, aliases)
-  let strings_set = expand_flag_set(config.strings, aliases)
+  let normalize = fn(k : String) -> String {
+    if config.camel_case {
+      camelcase_option_name(k)
+    } else {
+      k
+    }
+  }
+  let norm_alias_map : Map[String, Array[String]] = Map([])
+  for k, list in config.alias_map {
+    norm_alias_map[normalize(k)] = list.map(normalize)
+  }
+  let aliases = build_alias_closure(norm_alias_map)
+  let booleans_set = expand_flag_set(config.booleans.map(normalize), aliases)
+  let strings_set = expand_flag_set(config.strings.map(normalize), aliases)
 
   let args_out : Array[String] = []
   let raw_rest : Array[String] = []
@@ -190,8 +201,17 @@ pub fn parse(
     }
 
     let after_dashes = arg[dashes:].to_owned()
-    if after_dashes.has_prefix("no-") && after_dashes.length() > 3 {
-      let neg_key = after_dashes[3:].to_owned()
+    let raw_flag_name = match after_dashes.find("=") {
+      Some(eq_idx) => after_dashes[:eq_idx].to_owned()
+      None => after_dashes
+    }
+    let norm_flag_name = normalize(raw_flag_name)
+    let is_literal_no = booleans_set.contains(norm_flag_name) ||
+      strings_set.contains(norm_flag_name)
+    if !is_literal_no &&
+      after_dashes.has_prefix("no-") &&
+      after_dashes.length() > 3 {
+      let neg_key = normalize(after_dashes[3:].to_owned())
       track_key(neg_key)
       raw_opts[neg_key] = Json::boolean(false)
       i += 1
@@ -206,7 +226,8 @@ pub fn parse(
         (k, Some(v), true)
       }
       None =>
-        if i + 1 < argv.length() && !argv[i + 1].has_prefix("-") {
+        if i + 1 < argv.length() &&
+          (!argv[i + 1].has_prefix("-") || argv[i + 1] == "-") {
           i += 1
           (after_dashes, Some(argv[i]), false)
         } else {
@@ -215,11 +236,12 @@ pub fn parse(
     }
 
     if dashes >= 2 {
-      track_key(name)
+      let norm_name = normalize(name)
+      track_key(norm_name)
       record_flag(
         raw_opts,
         args_out,
-        name,
+        norm_name,
         val_opt,
         from_equals,
         booleans_set,
@@ -280,11 +302,7 @@ pub fn parse(
     match raw_opts.get(key) {
       None => ()
       Some(val) => {
-        let normalized_key = if config.camel_case {
-          camelcase_option_name(key)
-        } else {
-          key
-        }
+        let normalized_key = normalize(key)
         if config.expand_dot_paths && normalized_key.contains(".") {
           let parts = normalized_key
             .split(".")

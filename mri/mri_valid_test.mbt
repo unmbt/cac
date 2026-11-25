@@ -124,3 +124,33 @@ test "mri/valid/camelcase_option_name only converts before first dot" {
   )
   assert_eq(@mri.camelcase_option_name("a-b-c"), "aBC")
 }
+
+///|
+test "mri/valid/camelCase booleans, aliases, literal no-*, and bare dash value" {
+  let cfg_camel = @mri.ParseConfig::new(
+    alias_map={ "d": ["dryRun"] },
+    booleans=["dryRun"],
+    camel_case=true,
+  )
+  let r1 = @mri.parse(["--dry-run", "version"], config=cfg_camel)
+  assert_eq(r1.args, ["version"])
+  json_inspect(r1.options, content={ "dryRun": true, "d": true })
+
+  let cfg_literal = @mri.ParseConfig::new(
+    booleans=["noTag"],
+    strings=["tag"],
+    camel_case=true,
+  )
+  let r2 = @mri.parse(["--tag", "next", "--no-tag"], config=cfg_literal)
+  assert_eq(r2.args, [])
+  json_inspect(r2.options, content={ "tag": "next", "noTag": true })
+
+  let r3 = @mri.parse(["--no-tag", "--tag", "next"], config=cfg_literal)
+  assert_eq(r3.args, [])
+  json_inspect(r3.options, content={ "noTag": true, "tag": "next" })
+
+  let cfg_dash = @mri.ParseConfig::new(booleans=["verbose"], strings=["output"])
+  let r4 = @mri.parse(["--output", "-", "--verbose", "-"], config=cfg_dash)
+  assert_eq(r4.args, ["-"])
+  json_inspect(r4.options, content={ "output": "-", "verbose": true })
+}

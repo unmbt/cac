@@ -19,7 +19,7 @@ test "cac/help/global and subcommand help and version" {
 
   // Global help snapshot (includes --version)
   match cli.parse(argv=["--help"], run=false) {
-    @cac.ParseOutcome::Help(text) =>
+    Help(text) =>
       inspect(
         text,
         content=(
@@ -48,7 +48,7 @@ test "cac/help/global and subcommand help and version" {
 
   // Subcommand help snapshot (excludes --version, includes command options & examples)
   match cli.parse(argv=["lint", "--help"], run=false) {
-    @cac.ParseOutcome::Help(text) =>
+    Help(text) =>
       inspect(
         text,
         content=(
@@ -70,9 +70,19 @@ test "cac/help/global and subcommand help and version" {
     _ => fail("Expected subcommand Help outcome")
   }
 
+  // `--help` before subcommand preserves `matched_command_name()` and renders subcommand help
+  match cli.parse(argv=["--help", "lint"], run=false) {
+    Help(text) => {
+      assert_eq(cli.matched_command_name(), Some("lint"))
+      assert_true(text.contains("$ my-cli lint [...files]"))
+      assert_true(text.contains("--fix"))
+    }
+    _ => fail("Expected subcommand Help outcome for `--help lint`")
+  }
+
   // Version flag returns Version outcome
   match cli.parse(argv=["-v"], run=false) {
-    @cac.ParseOutcome::Version(text) => assert_eq(text, "my-cli/0.1.0")
+    Version(text) => assert_eq(text, "my-cli/0.1.0")
     _ => fail("Expected Version outcome")
   }
 }
@@ -88,8 +98,26 @@ test "cac/help/custom help section callback" {
   |> ignore
 
   match cli.parse(argv=["-h"], run=false) {
-    @cac.ParseOutcome::Help(text) =>
-      assert_true(text.contains("License:\n  MIT"))
+    Help(text) => assert_true(text.contains("License:\n  MIT"))
+    _ => fail("Expected Help outcome")
+  }
+}
+
+///|
+test "cac/help/subcommand local --version option is shown while global -V is hidden" {
+  let cli = @cac.new(name="moonset")
+  cli.help().version("0.3.0", custom_flags="-V, --version") |> ignore
+  cli
+  .command("release-notes", description="Extract notes")
+  .option("--version <ver>", "Target version")
+  |> ignore
+
+  match cli.parse(argv=["release-notes", "--help"], run=false) {
+    Help(text) => {
+      assert_eq(cli.matched_command_name(), Some("release-notes"))
+      assert_true(text.contains("--version <ver>"))
+      assert_true(!text.contains("-V, --version"))
+    }
     _ => fail("Expected Help outcome")
   }
 }

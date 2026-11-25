@@ -32,7 +32,7 @@ pub fn Context::require_arg(
   match self.named_args.get(name) {
     Some(v) => v
     None =>
-      raise CacError::MissingRequiredArgs(
+      raise MissingRequiredArgs(
         command=self.command_name,
         expected=1,
         actual=self.args.length(),

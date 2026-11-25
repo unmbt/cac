@@ -15,8 +15,8 @@ fn main {
   try cli.parse() catch {
     err => println("Error: \{err}")
   } noraise {
-    @cac.ParseOutcome::Help(_) | @cac.ParseOutcome::Version(_) => ()
-    @cac.ParseOutcome::Matched(ctx) => {
+    Help(_) | Version(_) => ()
+    Matched(ctx) => {
       println("args=\{ctx.args.join(", ")}")
       let project_type = ctx.string("type").unwrap_or("none")
       println("type=\{project_type}")
