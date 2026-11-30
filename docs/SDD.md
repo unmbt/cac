@@ -1,4 +1,4 @@
-# `unmbt/cac` SDD（Spec-Driven Development）规范文档
+# `unmbt/cac` SDD规范文档
 
 本文档定义 `unmbt/cac` 及其底层包 `unmbt/cac/mri` 的正式契约、语法规则、解析管道不变量、错误矩阵与 SDD 变更流程。编译器级类型契约见 [mri/mri_spec.mbt](../mri/mri_spec.mbt) 与 [cac_spec.mbt](../cac_spec.mbt)。
 

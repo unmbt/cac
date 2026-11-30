@@ -53,7 +53,7 @@ export function Footer({ onNavigate }: FooterProps) {
               e.preventDefault();
               onNavigate('/');
             }}
-            className="font-display inline-flex items-center gap-2 text-base font-bold tracking-tight text-slate-950 dark:text-white"
+            className="font-wordmark inline-flex items-center gap-2 text-base font-bold tracking-[-0.03em] text-slate-950 dark:text-white"
           >
             <svg
               aria-hidden="true"

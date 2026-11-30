@@ -14,6 +14,8 @@
       'Noto Sans CJK SC';
     --font-display: 'Bricolage Grotesque Variable', 'Bricolage Grotesque', var(--font-cjk),
       system-ui, -apple-system, sans-serif;
+    --font-wordmark: 'Space Grotesk Variable', 'Space Grotesk', var(--font-cjk), system-ui,
+      -apple-system, sans-serif;
     --font-sans: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', var(--font-cjk), system-ui,
       -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo,
@@ -95,6 +97,10 @@
 
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
+  }
+
+  .font-wordmark {
+    font-family: var(--font-wordmark);
   }
 
   code, pre, kbd, .font-mono {
@@ -989,4 +995,52 @@ html.theme-transitioning *::after {
   dialog.moonset-dialog::backdrop {
     transition: none;
   }
+}
+
+
+/* ------------------------------------------------------------------ */
+/* ArtCraft-inspired Document Ruler Scrollbar & Flying-Char TOC        */
+/* ------------------------------------------------------------------ */
+
+html[data-doc-ruler='on'] {
+  scrollbar-width: none;
+}
+
+html[data-doc-ruler='on']::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+.cac-ruler-digits {
+  display: inline-flex;
+  height: 1em;
+  line-height: 1;
+  overflow: hidden;
+  font-variant-numeric: tabular-nums;
+}
+
+.cac-ruler-digit-col {
+  display: flex;
+  flex-direction: column;
+  transition: transform 280ms cubic-bezier(0.2, 0.9, 0.2, 1);
+  will-change: transform;
+}
+
+.cac-ruler-digit-col > span {
+  display: block;
+  height: 1em;
+  line-height: 1;
+}
+
+.cac-doc-hero-title {
+  position: relative;
+  z-index: 42;
+  overflow: visible;
+}
+
+.cac-doc-title-char {
+  display: inline-block;
+  will-change: transform, color;
+  transform-origin: center center;
 }

@@ -108,7 +108,7 @@ export function TopNav({
             e.preventDefault();
             handleNav('/');
           }}
-          className="group font-display inline-flex shrink-0 items-center gap-2.5 text-[1.125rem] font-bold tracking-tight whitespace-nowrap text-slate-950 dark:text-white"
+          className="group font-wordmark inline-flex shrink-0 items-center gap-2.5 text-[1.125rem] font-bold tracking-[-0.03em] whitespace-nowrap text-slate-950 dark:text-white"
         >
           <svg
             aria-hidden="true"

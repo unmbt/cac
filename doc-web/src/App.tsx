@@ -22,6 +22,7 @@ import {
   type WaveGeometry,
 } from './lib/themeTransition';
 import { getDocBySlug } from './lib/docsCatalog';
+import type { DocHeading } from './lib/markdown';
 import { BASE_TITLE } from './lib/site';
 import { createDoubleShiftDetector } from './lib/interaction';
 import { restoreScrollWhenReady, scrollToAnchorWhenReady } from './lib/scrollTo';
@@ -31,6 +32,7 @@ import { HeroSection } from './components/HeroSection';
 import { ScrollStorySection } from './components/ScrollStorySection';
 import { EcosystemFlowSection } from './components/EcosystemFlowSection';
 import { ArchitectureBento } from './components/ArchitectureBento';
+import { DocRuler } from './components/DocRuler';
 import { CommandPalette } from './components/CommandPalette';
 import { NotFound } from './components/NotFound';
 import { Footer } from './components/Footer';
@@ -44,6 +46,13 @@ const DocsLayout = lazy(() =>
 );
 
 const SCROLL_MEMORY_KEY = 'cac-scroll-memory';
+
+const HOME_RULER_SECTIONS: DocHeading[] = [
+  { id: 'playground', text: '在线演示', level: 2 },
+  { id: 'pipeline-story', text: '核心节律', level: 2 },
+  { id: 'architecture-flow', text: '解耦管线', level: 2 },
+  { id: 'engineering-bento', text: '规格契约', level: 2 },
+];
 
 function parseHashRoute(hash: string): { path: string; anchor?: string } {
   const cleaned = hash.replace(/^#/, '');
@@ -126,6 +135,7 @@ export function App() {
   const resolvedTheme = resolveTheme(themePref, systemPrefersDark);
   const routeRef = useRef(route);
   routeRef.current = route;
+  const homeContainerRef = useRef<HTMLDivElement>(null);
   const scrollMemoryRef = useRef<Map<string, number>>(loadScrollMemory());
   const suppressHashRef = useRef<string | null>(null);
   const cancelPendingScrollRef = useRef<(() => void) | null>(null);
@@ -397,7 +407,10 @@ export function App() {
       data-theme={resolvedTheme}
       className="relative flex min-h-screen flex-col text-slate-900 transition-colors dark:text-slate-100"
     >
-      <AmbientBackground reactive={activeSection === 'home'} />
+      <AmbientBackground
+        reactive={activeSection === 'home'}
+        showStaticOrbit={activeSection !== 'home'}
+      />
 
       <TopNav
         activeSection={activeSection === 'unknown' ? null : activeSection}
@@ -410,12 +423,21 @@ export function App() {
 
       <main className="flex-1">
         {activeSection === 'home' && (
-          <>
+          <div ref={homeContainerRef} className="lg:pr-[60px]">
             <HeroSection theme={resolvedTheme} onNavigate={navigate} />
             <ScrollStorySection onNavigate={navigate} />
             <EcosystemFlowSection />
             <ArchitectureBento onNavigate={navigate} />
-          </>
+            <DocRuler
+              slug="home"
+              routeBase="/"
+              headings={HOME_RULER_SECTIONS}
+              articleRef={homeContainerRef}
+              contentReady
+              updateHash={false}
+              ariaLabel="首页阅读进度标尺"
+            />
+          </div>
         )}
 
         {isDocsRoute && (
