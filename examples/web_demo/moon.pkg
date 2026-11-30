@@ -1,0 +1,13 @@
+import {
+  "moonbitlang/core/json",
+  "unmbt/cac",
+  "unmbt/cac/mri",
+}
+
+supported_targets = "-all+js"
+
+pkgtype(kind: "foreign_library")
+
+options(
+  link: { "js": { "format": "esm" } },
+)

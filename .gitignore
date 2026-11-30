@@ -5,3 +5,5 @@ target
 .mooncakes/
 .moonagent/
 cac/
+node_modules/
+doc-web/dist/
