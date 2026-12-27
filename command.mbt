@@ -5,10 +5,26 @@ priv enum ExampleItem {
 }
 
 ///|
+priv struct CommandSummary {
+  raw_name : String
+  name : String
+  description : String
+}
+
+///|
+priv struct SharedMeta {
+  mut name_str : String
+  global_options : Array[OptionDef]
+  mut version_number : String?
+  mut help_callback : ((Array[HelpSection]) -> Array[HelpSection])?
+  command_summaries : Array[CommandSummary]
+}
+
+///|
 pub struct Command {
   priv raw_name : String
   priv description : String
-  priv mut cli : CAC?
+  priv meta : SharedMeta
   priv options : Array[OptionDef]
   priv alias_names : Array[String]
   priv name : String
@@ -16,30 +32,26 @@ pub struct Command {
   priv mut allow_unknown : Bool
   priv mut ignore_default : Bool
   priv mut usage_text : String?
-  priv mut version_number : String?
   priv examples : Array[ExampleItem]
-  priv mut help_callback : ((Array[HelpSection]) -> Array[HelpSection])?
   priv mut command_action : ((Context) -> Unit raise)?
   priv is_global : Bool
   priv dsl_errors : Array[CacError]
 }
 
 ///|
-fn Command::new_global() -> Command {
+fn Command::new_global(meta : SharedMeta) -> Command {
   {
     raw_name: "@@global@@",
     description: "",
-    cli: None,
-    options: [],
+    meta,
+    options: meta.global_options,
     alias_names: [],
     name: "@@global@@",
     args: [],
     allow_unknown: false,
     ignore_default: false,
     usage_text: Some("<command> [options]"),
-    version_number: None,
     examples: [],
-    help_callback: None,
     command_action: None,
     is_global: true,
     dsl_errors: [],
@@ -52,7 +64,7 @@ fn Command::new_internal(
   description : String,
   allow_unknown : Bool,
   ignore_default : Bool,
-  cli : CAC,
+  meta : SharedMeta,
   is_global : Bool,
 ) -> Command {
   let dsl_errors : Array[CacError] = []
@@ -69,7 +81,7 @@ fn Command::new_internal(
   {
     raw_name,
     description,
-    cli: Some(cli),
+    meta,
     options: [],
     alias_names: [],
     name,
@@ -77,9 +89,7 @@ fn Command::new_internal(
     allow_unknown,
     ignore_default,
     usage_text: None,
-    version_number: None,
     examples: [],
-    help_callback: None,
     command_action: None,
     is_global,
     dsl_errors,

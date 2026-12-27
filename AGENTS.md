@@ -38,6 +38,7 @@ This repository follows a strict contract-first SDD workflow:
 - Prefer small, cohesive files grouped by responsibility.
 - Try to keep deprecated blocks in a file called `deprecated.mbt` in each directory.
 - Never call `@env.exit` inside library code; always raise structured `CacError` / `MriError` values.
+- Keep ownership strictly acyclic (tree / DAG) for Native RC safety: never introduce parent-child bidirectional strong references (e.g., `Command` must never hold a back-reference to `CAC`; share leaf metadata structs like `SharedMeta` instead) and avoid closures that capture their owning container.
 - Use `#cfg(target="js")` / `#cfg(not(target="js"))` for backend-specific runtime differences (e.g., `@env.args()` prefix slicing) so the library remains cross-backend compatible across Native, Wasm, Wasm-GC, and JS.
 
 ## Tooling & Verification

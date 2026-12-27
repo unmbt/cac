@@ -54,7 +54,7 @@ moon add unmbt/cac
 
 在 `moon.pkg` 中按需引入：
 
-```moonbit
+```text
 import {
   "unmbt/cac",
   // 若仅需底层 argv 分词器，也可单独引入：
@@ -284,7 +284,7 @@ moon add unmbt/cac
 
 Then import it in `moon.pkg`:
 
-```moonbit
+```text
 import {
   "unmbt/cac",
   // Or import the low-level tokenizer standalone:

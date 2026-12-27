@@ -40,15 +40,11 @@ fn format_default_value(val : Json) -> String {
 
 ///|
 pub fn Command::render_help(self : Command) -> String {
-  let cli = match self.cli {
-    Some(c) => c
-    None => return ""
-  }
-  let bin = if cli.name_str.is_empty() { "cli" } else { cli.name_str }
-  let global_cmd = cli.global_command
-  let commands = cli.commands
+  let meta = self.meta
+  let bin = if meta.name_str.is_empty() { "cli" } else { meta.name_str }
+  let commands = meta.command_summaries
 
-  let header = match global_cmd.version_number {
+  let header = match meta.version_number {
     Some(v) => "\{bin}/\{v}"
     None => bin
   }
@@ -89,7 +85,7 @@ pub fn Command::render_help(self : Command) -> String {
 
   let opts : Array[OptionDef] = []
   if self.is_global {
-    for o in global_cmd.options {
+    for o in meta.global_options {
       opts.push(o)
     }
   } else {
@@ -100,7 +96,7 @@ pub fn Command::render_help(self : Command) -> String {
         cmd_names[n] = true
       }
     }
-    for g in global_cmd.options {
+    for g in meta.global_options {
       if !cmd_names.contains(g.name) &&
         (self.is_default_command() || g.name != "version") {
         opts.push(g)
@@ -130,7 +126,7 @@ pub fn Command::render_help(self : Command) -> String {
     sections.push({ title: Some("Examples"), body: ex_lines.join("\n"), })
   }
 
-  match global_cmd.help_callback {
+  match meta.help_callback {
     Some(cb) => sections = cb(sections)
     None => ()
   }
@@ -155,8 +151,12 @@ pub fn CAC::render_help(self : CAC) -> String {
 
 ///|
 pub fn CAC::render_version(self : CAC) -> String {
-  let bin = if self.name_str.is_empty() { "cli" } else { self.name_str }
-  match self.global_command.version_number {
+  let bin = if self.meta.name_str.is_empty() {
+    "cli"
+  } else {
+    self.meta.name_str
+  }
+  match self.meta.version_number {
     Some(v) => "\{bin}/\{v}"
     None => bin
   }

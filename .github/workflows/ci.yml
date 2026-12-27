@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check-and-test:
+    name: Check, Cross-Target Tests & Native LSan
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js (for JS target tests)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install MoonBit toolchain
+        shell: bash
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - name: Format and check across all targets
+        shell: bash
+        run: |
+          moon version --all
+          moon fmt --check
+          moon check --target all --warn-list +73
+
+      - name: Run tests across all targets
+        shell: bash
+        run: |
+          moon test --target wasm -v
+          moon test --target wasm-gc -v
+          moon test --target js -v
+          moon test --target native -v
+          moon test --target native --release -v
+
+      - name: Run Native ASan/LSan leak-detection gate
+        shell: bash
+        env:
+          MOONBIT_ALLOCATOR: system
+          ASAN_OPTIONS: detect_leaks=1:fast_unwind_on_malloc=0:halt_on_error=1
+        run: |
+          moonx scripts/run_asan.mbtx

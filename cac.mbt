@@ -1,6 +1,6 @@
 ///|
 pub struct CAC {
-  priv mut name_str : String
+  priv meta : SharedMeta
   priv coerce_numbers : Bool
   priv commands : Array[Command]
   priv global_command : Command
@@ -14,9 +14,16 @@ pub struct CAC {
 
 ///|
 pub fn new(name~ : String = "", coerce_numbers~ : Bool = false) -> CAC {
-  let global_cmd = Command::new_global()
-  let cli : CAC = {
+  let meta : SharedMeta = {
     name_str: name,
+    global_options: [],
+    version_number: None,
+    help_callback: None,
+    command_summaries: [],
+  }
+  let global_cmd = Command::new_global(meta)
+  {
+    meta,
     coerce_numbers,
     commands: [],
     global_command: global_cmd,
@@ -27,13 +34,11 @@ pub fn new(name~ : String = "", coerce_numbers~ : Bool = false) -> CAC {
     show_help_on_exit: false,
     show_version_on_exit: false,
   }
-  global_cmd.cli = Some(cli)
-  cli
 }
 
 ///|
 pub fn CAC::name(self : CAC) -> String {
-  self.name_str
+  self.meta.name_str
 }
 
 ///|
@@ -51,10 +56,19 @@ pub fn CAC::command(
   ignore_option_default_value~ : Bool = false,
 ) -> Command {
   let cmd = Command::new_internal(
-    raw_name, description, allow_unknown_options, ignore_option_default_value, self,
+    raw_name,
+    description,
+    allow_unknown_options,
+    ignore_option_default_value,
+    self.meta,
     false,
   )
   self.commands.push(cmd)
+  self.meta.command_summaries.push({
+    raw_name: cmd.raw_name,
+    name: cmd.name,
+    description: cmd.description,
+  })
   cmd
 }
 
@@ -85,7 +99,7 @@ pub fn CAC::help(
   callback? : (Array[HelpSection]) -> Array[HelpSection],
 ) -> CAC {
   ignore(self.global_command.option("-h, --help", "Display this message"))
-  self.global_command.help_callback = callback
+  self.meta.help_callback = callback
   self.show_help_on_exit = true
   self
 }
@@ -96,7 +110,7 @@ pub fn CAC::version(
   version : String,
   custom_flags~ : String = "-v, --version",
 ) -> CAC {
-  self.global_command.version_number = Some(version)
+  self.meta.version_number = Some(version)
   ignore(self.global_command.option(custom_flags, "Display version number"))
   self.show_version_on_exit = true
   self
@@ -202,15 +216,15 @@ pub fn CAC::parse(
   // Resolve argv & fallback program name
   let user_argv = match argv {
     Some(a) => {
-      if self.name_str.is_empty() {
-        self.name_str = "cli"
+      if self.meta.name_str.is_empty() {
+        self.meta.name_str = "cli"
       }
       a
     }
     None => {
       let (detected_name, runtime_args) = runtime_argv_and_name()
-      if self.name_str.is_empty() {
-        self.name_str = match detected_name {
+      if self.meta.name_str.is_empty() {
+        self.meta.name_str = match detected_name {
           Some(n) if !n.is_empty() => n
           _ => "cli"
         }

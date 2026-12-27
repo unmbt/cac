@@ -121,3 +121,64 @@ test "cac/help/subcommand local --version option is shown while global -V is hid
     _ => fail("Expected Help outcome")
   }
 }
+
+///|
+test "cac/help/direct Command::render_help stays live with shared metadata" {
+  let cli = @cac.new(name="live-cli")
+  let default_cmd = cli.command("", description="Default entry")
+  let build_cmd = cli
+    .command("build <entry>", description="Build entry")
+    .option("--minify", "Minify output")
+
+  // Configure global options, version, help callback, and another command AFTER creating build_cmd
+  cli
+  .option("--config <path>", "Config path")
+  .help(callback=fn(sections) {
+    let out = sections.copy()
+    out.push({ title: Some("Notes"), body: "  Acyclic metadata", })
+    out
+  })
+  .version("2.0.0")
+  |> ignore
+  cli.command("dev", description="Start dev server") |> ignore
+
+  let sub_help = build_cmd.render_help()
+  assert_true(sub_help.contains("live-cli/2.0.0"))
+  assert_true(sub_help.contains("$ live-cli build <entry>"))
+  assert_true(sub_help.contains("--minify"))
+  assert_true(sub_help.contains("--config <path>"))
+  assert_true(sub_help.contains("-h, --help"))
+  assert_true(!sub_help.contains("-v, --version"))
+  assert_true(sub_help.contains("Notes:\n  Acyclic metadata"))
+
+  let default_help = default_cmd.render_help()
+  assert_true(default_help.contains("build <entry>"))
+  assert_true(default_help.contains("dev"))
+  assert_true(default_help.contains("-v, --version"))
+}
+
+///|
+test "cac/help/ephemeral CAC lifecycle has no reference cycle leaks" {
+  for i in 0..<64 {
+    let cli = @cac.new(name="ephemeral-\{i}")
+    let mut ran = false
+    cli.option("--verbose", "Verbose logging") |> ignore
+    let cmd = cli
+      .command("run <target>", description="Run target")
+      .option("--count <n>", "Repeat count", default=Json::number(1.0))
+      .action(ctx => {
+        ignore(ctx.require_arg("target"))
+        ran = true
+      })
+    cli.help().version("0.1.0") |> ignore
+    assert_true(cmd.render_help().contains("ephemeral-\{i}/0.1.0"))
+    match cli.parse(argv=["run", "app", "--verbose"]) {
+      Matched(ctx) => {
+        assert_eq(ran, true)
+        assert_eq(ctx.bool("verbose"), true)
+      }
+      _ => fail("Expected Matched outcome")
+    }
+    assert_true(cli.render_help().contains("run <target>"))
+  }
+}
