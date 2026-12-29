@@ -14,6 +14,7 @@ pub fn ParseConfig::new(
   coerce_numbers~ : Bool = false,
   camel_case~ : Bool = false,
   expand_dot_paths~ : Bool = false,
+  allow_negative_numbers~ : Bool = false,
 ) -> ParseConfig {
   {
     alias_map,
@@ -22,5 +23,6 @@ pub fn ParseConfig::new(
     coerce_numbers,
     camel_case,
     expand_dot_paths,
+    allow_negative_numbers,
   }
 }

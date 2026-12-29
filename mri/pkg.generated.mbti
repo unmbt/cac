@@ -29,8 +29,9 @@ pub(all) struct ParseConfig {
   coerce_numbers : Bool
   camel_case : Bool
   expand_dot_paths : Bool
+  allow_negative_numbers : Bool
 }
-pub fn ParseConfig::new(alias_map? : Map[String, Array[String]], booleans? : Array[String], strings? : Array[String], coerce_numbers? : Bool, camel_case? : Bool, expand_dot_paths? : Bool) -> Self
+pub fn ParseConfig::new(alias_map? : Map[String, Array[String]], booleans? : Array[String], strings? : Array[String], coerce_numbers? : Bool, camel_case? : Bool, expand_dot_paths? : Bool, allow_negative_numbers? : Bool) -> Self
 
 #derive(Eq, @debug.Debug, @json.ToJson)
 pub(all) struct ParsedArgv {

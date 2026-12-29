@@ -1,19 +1,24 @@
 ///|
-pub struct CAC {
-  priv meta : SharedMeta
-  priv coerce_numbers : Bool
-  priv commands : Array[Command]
-  priv global_command : Command
-  priv mut matched_command : Command?
-  priv mut matched_command_name_val : String?
-  priv mut raw_args_val : Array[String]
-  priv mut last_context : Context?
-  priv mut show_help_on_exit : Bool
-  priv mut show_version_on_exit : Bool
+struct CAC {
+  meta : SharedMeta
+  coerce_numbers : Bool
+  allow_negative_numbers : Bool
+  commands : Array[Command]
+  global_command : Command
+  mut matched_command : Command?
+  mut matched_command_name_val : String?
+  mut raw_args_val : Array[String]
+  mut last_context : Context?
+  mut show_help_on_exit : Bool
+  mut show_version_on_exit : Bool
 }
 
 ///|
-pub fn new(name~ : String = "", coerce_numbers~ : Bool = false) -> CAC {
+pub fn new(
+  name~ : String = "",
+  coerce_numbers~ : Bool = false,
+  allow_negative_numbers~ : Bool = false,
+) -> CAC {
   let meta : SharedMeta = {
     name_str: name,
     global_options: [],
@@ -25,6 +30,7 @@ pub fn new(name~ : String = "", coerce_numbers~ : Bool = false) -> CAC {
   {
     meta,
     coerce_numbers,
+    allow_negative_numbers,
     commands: [],
     global_command: global_cmd,
     matched_command: None,
@@ -158,7 +164,11 @@ fn CAC::mri_parse_for_command(
 ) -> (Array[String], Array[String], Map[String, Json]) raise CacError {
   let cli_options = effective_options(cmd, self.global_command)
 
-  let mri_cfg = build_mri_config(cli_options, self.coerce_numbers)
+  let mri_cfg = build_mri_config(
+    cli_options,
+    self.coerce_numbers,
+    self.allow_negative_numbers,
+  )
   let parsed = @mri.parse(argv, config=mri_cfg) catch {
     DotPathConflict(path) => raise DotPathConflict(path)
   }

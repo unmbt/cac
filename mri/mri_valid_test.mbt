@@ -154,3 +154,85 @@ test "mri/valid/camelCase booleans, aliases, literal no-*, and bare dash value" 
   assert_eq(r4.args, ["-"])
   json_inspect(r4.options, content={ "output": "-", "verbose": true })
 }
+
+///|
+test "mri/valid/negative numeric literals default off and opt-in via allow_negative_numbers" {
+  // Default (allow_negative_numbers=false) matches upstream mri: `-1` is treated as a short flag
+  let r_default = @mri.parse(["-c", "-1", "--cache=-1"])
+  assert_eq(r_default.args, [])
+  json_inspect(r_default.options, content={
+    "c": true,
+    "1": true,
+    "cache": "-1",
+  })
+
+  // Opt-in (allow_negative_numbers=true): non-boolean short, long, and grouped short flags consume negative numeric literals
+  let cfg_neg = @mri.ParseConfig::new(allow_negative_numbers=true)
+  let r1 = @mri.parse(
+    [
+      "-c", "-1", "--cache", "-42", "-n", "-3.5", "--offset", "-0.25", "-ab", "-7",
+      "-p", "8080",
+    ],
+    config=cfg_neg,
+  )
+  assert_eq(r1.args, [])
+  json_inspect(r1.options, content={
+    "c": "-1",
+    "cache": "-42",
+    "n": "-3.5",
+    "offset": "-0.25",
+    "a": true,
+    "b": "-7",
+    "p": "8080",
+  })
+
+  // With coerce_numbers=true, safe negative numbers coerce to Json::Number while leading zeros remain String
+  let cfg_coerce = @mri.ParseConfig::new(
+    coerce_numbers=true,
+    allow_negative_numbers=true,
+  )
+  let r2 = @mri.parse(
+    ["-c", "-1", "--rate", "-3.14", "--code", "-007"],
+    config=cfg_coerce,
+  )
+  assert_eq(r2.args, [])
+  json_inspect(r2.options, content={ "c": -1, "rate": -3.14, "code": "-007" })
+
+  // Boolean flags (including via alias and last char of short group) do NOT consume negative numbers even when enabled
+  let cfg_bool = @mri.ParseConfig::new(
+    alias_map={ "v": ["verbose"] },
+    booleans=["verbose", "b"],
+    allow_negative_numbers=true,
+  )
+  let r3 = @mri.parse(
+    ["-v", "-1", "--verbose", "-2", "-ab", "-3"],
+    config=cfg_bool,
+  )
+  assert_eq(r3.args, [])
+  json_inspect(r3.options, content={
+    "v": true,
+    "1": true,
+    "verbose": true,
+    "2": true,
+    "a": true,
+    "b": true,
+    "3": true,
+  })
+
+  // Malformed negative tokens are not consumed as negative numeric literals
+  let r4 = @mri.parse(
+    ["-x", "-y", "--opt", "--1", "--trail", "-1.", "--lead", "-.5"],
+    config=cfg_neg,
+  )
+  assert_eq(r4.args, [])
+  json_inspect(r4.options, content={
+    "x": true,
+    "y": true,
+    "opt": true,
+    "1": [true, true],
+    "trail": true,
+    ".": [true, true],
+    "lead": true,
+    "5": true,
+  })
+}

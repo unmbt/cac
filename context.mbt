@@ -20,6 +20,9 @@ pub impl Show for CacError with fn output(self, logger) {
 }
 
 ///|
+pub extend CacError with Show::{to_string}
+
+///|
 pub fn Context::arg(self : Context, name : String) -> String? {
   self.named_args.get(name)
 }
@@ -92,12 +95,25 @@ pub fn Context::has(self : Context, key : String) -> Bool {
 }
 
 ///|
+fn Context::get_scalar(self : Context, key : String) -> Json? {
+  match self.get(key) {
+    Some(Array(arr)) =>
+      if arr.is_empty() {
+        None
+      } else {
+        Some(arr[arr.length() - 1])
+      }
+    other => other
+  }
+}
+
+///|
 pub fn Context::bool(
   self : Context,
   key : String,
   default~ : Bool = false,
 ) -> Bool {
-  match self.get(key) {
+  match self.get_scalar(key) {
     Some(True) => true
     Some(False) => false
     Some(String("true")) => true
@@ -109,7 +125,7 @@ pub fn Context::bool(
 
 ///|
 pub fn Context::string(self : Context, key : String) -> String? {
-  match self.get(key) {
+  match self.get_scalar(key) {
     Some(String(s)) => Some(s)
     Some(Number(n, repr~)) =>
       match repr {
@@ -122,7 +138,7 @@ pub fn Context::string(self : Context, key : String) -> String? {
 
 ///|
 pub fn Context::int(self : Context, key : String) -> Int32? {
-  match self.get(key) {
+  match self.get_scalar(key) {
     Some(Number(n, ..)) => Some(n.to_int())
     Some(String(s)) => Some(@string.parse_int(s)) catch { _ => None }
     _ => None
@@ -131,7 +147,7 @@ pub fn Context::int(self : Context, key : String) -> Int32? {
 
 ///|
 pub fn Context::double(self : Context, key : String) -> Double? {
-  match self.get(key) {
+  match self.get_scalar(key) {
     Some(Number(n, ..)) => Some(n)
     Some(String(s)) => Some(@string.parse_double(s)) catch { _ => None }
     _ => None

@@ -21,21 +21,21 @@ priv struct SharedMeta {
 }
 
 ///|
-pub struct Command {
-  priv raw_name : String
-  priv description : String
-  priv meta : SharedMeta
-  priv options : Array[OptionDef]
-  priv alias_names : Array[String]
-  priv name : String
-  priv args : Array[CommandArg]
-  priv mut allow_unknown : Bool
-  priv mut ignore_default : Bool
-  priv mut usage_text : String?
-  priv examples : Array[ExampleItem]
-  priv mut command_action : ((Context) -> Unit raise)?
-  priv is_global : Bool
-  priv dsl_errors : Array[CacError]
+struct Command {
+  raw_name : String
+  description : String
+  meta : SharedMeta
+  options : Array[OptionDef]
+  alias_names : Array[String]
+  name : String
+  args : Array[CommandArg]
+  mut allow_unknown : Bool
+  mut ignore_default : Bool
+  mut usage_text : String?
+  examples : Array[ExampleItem]
+  mut command_action : ((Context) -> Unit raise)?
+  is_global : Bool
+  dsl_errors : Array[CacError]
 }
 
 ///|
@@ -162,7 +162,8 @@ pub fn Command::action(
 
 ///|
 fn Command::is_matched(self : Command, name : String) -> Bool {
-  self.name == name || self.alias_names.contains(name)
+  (!self.name.is_empty() && self.name == name) ||
+  self.alias_names.contains(name)
 }
 
 ///|

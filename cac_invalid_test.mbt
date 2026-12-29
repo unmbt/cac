@@ -154,3 +154,67 @@ test "cac/invalid/shadowed global option rejects missing value and shadowed shor
     _ => fail("Expected UnknownOption for shadowed -V")
   }
 }
+
+///|
+test "cac/invalid/default command rejects extra args after empty positional arg" {
+  let cli = @cac.new(name="http-server")
+  cli.command("[root]", description="Serve directory") |> ignore
+
+  try cli.parse(argv=["", "extra"], run=false) catch {
+    UnusedArgs(command~, args~) as err => {
+      assert_eq(command, "[root]")
+      assert_eq(args, ["extra"])
+      assert_eq(err.to_string(), "Unused args for command `[root]`: `extra`")
+    }
+    e => fail("Unexpected error: \{e}")
+  } noraise {
+    _ => fail("Expected UnusedArgs")
+  }
+
+  let cli_no_args = @cac.new(name="app")
+  cli_no_args.command("", description="Default without args") |> ignore
+  try cli_no_args.parse(argv=[""], run=false) catch {
+    UnusedArgs(command~, args~) => {
+      assert_eq(command, "")
+      assert_eq(args, [""])
+    }
+    e => fail("Unexpected error: \{e}")
+  } noraise {
+    _ => fail("Expected UnusedArgs for empty arg on argless default command")
+  }
+}
+
+///|
+test "cac/invalid/negative numeric literal rejected by default and after boolean flag" {
+  let cli_default = @cac.new(name="http-server")
+  cli_default
+  .command("[root]", description="Serve directory")
+  .option("-c, --cache <seconds>", "Cache max-age")
+  |> ignore
+
+  try cli_default.parse(argv=["-c", "-1"], run=false) catch {
+    UnknownOption(flag) as err => {
+      assert_eq(flag, "-1")
+      assert_eq(err.to_string(), "Unknown option `-1`")
+    }
+    e => fail("Unexpected error: \{e}")
+  } noraise {
+    _ => fail("Expected UnknownOption(-1) when allow_negative_numbers=false")
+  }
+
+  let cli = @cac.new(name="http-server", allow_negative_numbers=true)
+  cli
+  .command("[root]", description="Serve directory")
+  .option("-v, --verbose", "Verbose")
+  |> ignore
+
+  try cli.parse(argv=["-v", "-1"], run=false) catch {
+    UnknownOption(flag) as err => {
+      assert_eq(flag, "-1")
+      assert_eq(err.to_string(), "Unknown option `-1`")
+    }
+    e => fail("Unexpected error: \{e}")
+  } noraise {
+    _ => fail("Expected UnknownOption(-1) after boolean -v")
+  }
+}

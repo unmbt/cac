@@ -7,7 +7,7 @@ import {
 }
 
 // Values
-pub fn new(name? : String, coerce_numbers? : Bool) -> CAC
+pub fn new(name? : String, coerce_numbers? : Bool, allow_negative_numbers? : Bool) -> CAC
 
 // Errors
 #derive(Eq, @debug.Debug, @json.ToJson)
@@ -20,12 +20,11 @@ pub(all) suberror CacError {
   DotPathConflict(String)
   ActionError(String)
 }
+pub fn CacError::to_string(Self) -> String
 pub impl Show for CacError
 
 // Types and methods
-pub struct CAC {
-  // private fields
-}
+type CAC
 pub fn CAC::command(Self, String, description? : String, allow_unknown_options? : Bool, ignore_option_default_value? : Bool) -> Command
 pub fn CAC::example(Self, String) -> Self
 pub fn CAC::example_fn(Self, (String) -> String) -> Self
@@ -43,9 +42,7 @@ pub fn CAC::run_matched_command(Self) -> Unit raise CacError
 pub fn CAC::usage(Self, String) -> Self
 pub fn CAC::version(Self, String, custom_flags? : String) -> Self
 
-pub struct Command {
-  // private fields
-}
+type Command
 pub fn Command::action(Self, (Context) -> Unit raise) -> Self
 pub fn Command::alias_name(Self, String) -> Self
 pub fn Command::allow_unknown_options(Self) -> Self

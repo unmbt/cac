@@ -342,3 +342,109 @@ test "cac/valid/kebab-case booleans, negate=false, option shadowing, and bare da
     _ => fail("Expected publish-plan Matched")
   }
 }
+
+///|
+test "cac/valid/default command keeps empty positional arg instead of matching as subcommand" {
+  let cli : @cac.CAC = @cac.new(name="http-server")
+  let _cmd : @cac.Command = cli.command("[root]", description="Serve directory")
+  cli.command("init", description="Init config") |> ignore
+
+  match cli.parse(argv=[""], run=false) {
+    Matched(ctx) => {
+      assert_eq(ctx.command_name, "")
+      assert_eq(cli.matched_command_name(), None)
+      assert_eq(ctx.args, [""])
+      assert_eq(ctx.arg("root"), Some(""))
+    }
+    _ => fail("Expected default command Matched for empty positional arg")
+  }
+}
+
+///|
+test "cac/valid/negative numeric option values when allow_negative_numbers=true" {
+  // Default (allow_negative_numbers=false) still accepts explicit `=` form
+  let cli_default = @cac.new(name="http-server")
+  cli_default
+  .command("[root]", description="Serve directory")
+  .option("-c, --cache <seconds>", "Cache max-age")
+  |> ignore
+  match cli_default.parse(argv=["-c=-1"], run=false) {
+    Matched(ctx) => assert_eq(ctx.int("cache"), Some(-1))
+    _ => fail("Expected Matched for -c=-1 under default config")
+  }
+
+  let cli = @cac.new(name="http-server", allow_negative_numbers=true)
+  cli
+  .command("[root]", description="Serve directory")
+  .option("-c, --cache <seconds>", "Cache max-age")
+  .option("-n, --delta <val>", "Delta value", option_type=Number)
+  .option("-v, --verbose", "Verbose logging")
+  |> ignore
+
+  match cli.parse(argv=["-c", "-1", "--delta", "-3.5", "public"], run=false) {
+    Matched(ctx) => {
+      assert_eq(ctx.arg("root"), Some("public"))
+      assert_eq(ctx.int("cache"), Some(-1))
+      assert_eq(ctx.string("cache"), Some("-1"))
+      assert_eq(ctx.double("delta"), Some(-3.5))
+    }
+    _ => fail("Expected Matched with negative numeric options")
+  }
+
+  match cli.parse(argv=["--cache", "-1"], run=false) {
+    Matched(ctx) => assert_eq(ctx.int("cache"), Some(-1))
+    _ => fail("Expected Matched for --cache -1")
+  }
+
+  match cli.parse(argv=["-vc", "-1"], run=false) {
+    Matched(ctx) => {
+      assert_eq(ctx.bool("verbose"), true)
+      assert_eq(ctx.int("cache"), Some(-1))
+    }
+    _ => fail("Expected Matched for -vc -1")
+  }
+}
+
+///|
+test "cac/valid/scalar context getters use last-value-wins on repeated options" {
+  let cli = @cac.new(name="http-server")
+  cli
+  .command("[root]", description="Serve directory")
+  .option("--host <host>", "Host address")
+  .option("-p, --port <port>", "Port number", option_type=Number)
+  .option("--rate <rate>", "Rate multiplier")
+  .option("--gzip", "Enable gzip")
+  .option("--cors", "Enable CORS")
+  .option("--empty <items>", "Empty array default", default=Json::array([]))
+  |> ignore
+
+  match
+    cli.parse(
+      argv=[
+        "--host", "0.0.0.0", "--host", "127.0.0.1", "-p", "8080", "-p", "9090", "--rate",
+        "1.5", "--rate=-2.5", "--gzip=true", "--gzip=false", "--cors=false", "--cors=true",
+      ],
+      run=false,
+    ) {
+    Matched(ctx) => {
+      assert_eq(ctx.string("host"), Some("127.0.0.1"))
+      assert_eq(ctx.strings("host"), ["0.0.0.0", "127.0.0.1"])
+      json_inspect(ctx.get("host").unwrap(), content=["0.0.0.0", "127.0.0.1"])
+      assert_eq(ctx.int("port"), Some(9090))
+      assert_eq(ctx.double("rate"), Some(-2.5))
+      assert_eq(ctx.bool("gzip", default=true), false)
+      assert_eq(ctx.bool("cors", default=false), true)
+      assert_eq(ctx.bool("empty", default=true), true)
+      assert_eq(ctx.string("empty"), None)
+      assert_eq(ctx.int("empty"), None)
+      assert_eq(ctx.double("empty"), None)
+    }
+    _ => fail("Expected Matched with repeated options")
+  }
+}
+
+///|
+test "cac/valid/CacError::to_string via dot syntax" {
+  let err : @cac.CacError = UnknownOption("--bogus")
+  assert_eq(err.to_string(), "Unknown option `--bogus`")
+}

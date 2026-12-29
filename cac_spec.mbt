@@ -16,6 +16,10 @@ pub(all) suberror CacError {
 declare pub impl Show for CacError
 
 ///|
+/// Format `CacError` as a human-readable string via dot syntax.
+declare pub fn CacError::to_string(self : CacError) -> String
+
+///|
 /// Explicit option value typing / coercion behavior.
 #derive(Eq, Debug)
 pub(all) enum OptionType {
@@ -68,7 +72,11 @@ declare pub type Command
 
 ///|
 /// Create a new CAC CLI instance.
-declare pub fn new(name? : String, coerce_numbers? : Bool) -> CAC
+declare pub fn new(
+  name? : String,
+  coerce_numbers? : Bool,
+  allow_negative_numbers? : Bool,
+) -> CAC
 
 ///|
 /// Get the resolved program name.

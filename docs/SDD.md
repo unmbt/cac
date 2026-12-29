@@ -22,11 +22,12 @@
 
 1. **停止解析标记 `--`**：
    - 遇到独立 token `"--"` 时停止 flag 扫描，其后所有参数原样进入 `ParsedArgv.raw_rest`。
-2. **位置参数**：
-   - 不以 `-` 开头，或仅为单字符 `"-"` 的 token，归入 `ParsedArgv.args`；但对于非布尔选项，紧随其后的独立 `"-"`（如 `--output -`）允许作为该选项的值，而布尔选项仍会将 `"-"` 推回 `ParsedArgv.args`。
-   - 以 `-` 开头且其后为数字（如 `"-1"`、`"-3.14"`）且未注册对应短选项时：按标准 CLI 习惯若不在短选项中可作为值，而作为独立 flag token 时按 `mri` 规则解析（在 `--foo -1` 中，若前一个 flag 需要值，以 `-` 开头的下一个 token 在 `mri` 中视为新 flag 除非通过 `--foo=-1` 传递）。
+2. **位置参数与负数选项值 (`allow_negative_numbers`)**：
+   - 不以 `-` 开头，或仅为单字符 `"-"` 的 token，归入 `ParsedArgv.args`；对于非布尔选项，紧随其后的独立 `"-"`（如 `--output -`）允许作为该选项的值。
+   - 默认 `allow_negative_numbers = false`（与上游 npm `mri` 保持一致）：除等号形式（`--cache=-1`、`-c=-1`）外，以 `-` 开头的下一个 token 不会作为选项值被消耗。
+   - 当 `allow_negative_numbers = true` 时：对于非布尔选项，紧随其后的负数字面量（以 `-` 开头后接 ASCII 数字及可选单个 `.` 与数字，如 `"-1"`、`"-42"`、`"-3.14"`）允许作为该选项的值；布尔选项仍不会将负数字面量消耗为自身的值（独立 `"-"` 仍推回 `ParsedArgv.args`）。
 3. **长选项 (`--name`)**：
-   - `--foo` → 若下一个 token 存在且不以 `-` 开头（或为独立 `"-"`），则消耗为值（除非 `foo` 为布尔选项）；否则值为 `true`。
+   - `--foo` → 若下一个 token 存在且不以 `-` 开头（或为独立 `"-"`，或在 `allow_negative_numbers = true` 且 `foo` 非布尔选项时为负数字面量如 `"-1"`、`"-3.14"`），则消耗为值（除非 `foo` 为布尔选项）；否则值为 `true`。
    - `--foo=bar` → 值为 `"bar"`；`--foo=` → 值为 `""`（空字符串）。
    - `--no-foo` → 默认将 `foo` 设为 `false`（不消耗后续 token）；但当 `no-foo`（或其 camelCase 等价键 `noFoo`）显式列在 `booleans` 或 `strings` 中时，不作取反处理，按普通字面选项解析（如 `noFoo: true`），避免与同名 `--foo <val>` 冲突。
 4. **短选项与短选项组合 (`-a`, `-abc`)**：
@@ -81,7 +82,7 @@
 1. **Stage 1（DSL 检查与命令预匹配）**：
    - 若全局选项、任意子命令或其选项存在暂存的 DSL 错误，立即 `raise CacError::InvalidDsl`。
    - 读取 `argv`：显式传入 `Some(args)` 直接作为用户参数；省略 `None` 时读取 `@env.args()`（JS 跳过前 2 项、非 JS 跳过前 1 项并自动提取程序名）。
-   - 依次使用每个命令合并全局选项后的 `mri` 配置预解析 `argv`：若首个位置参数命中 `command.is_matched(name)`，则锁定该命令并消费首个位置参数；子命令声明的同名选项会覆盖全局选项（包括 `mri` 配置、校验与 `render_help`）。
+   - 依次使用每个命令合并全局选项后的 `mri` 配置预解析 `argv`：若首个位置参数命中 `command.is_matched(name)`（仅匹配非空命令名或已注册别名；空命令名的默认命令不会把空字符串位置参数 `""` 当作子命令名消费），则锁定该命令并消费首个位置参数；子命令声明的同名选项会覆盖全局选项（包括 `mri` 配置、校验与 `render_help`）。
    - 若未命中任何具名子命令，查找默认命令（`name == ""` 或别名含 `"!"`）；仍未命中则进入纯全局解析模式。
 2. **Stage 2（选项构建、默认值与类型变换）**：
    - 将 `--` 后透传参数同时写入 `Context.raw_rest` 与 `options["--"]`。
@@ -97,7 +98,7 @@
      2. 必填选项值检测 → `MissingOptionValue`
      3. 必填位置参数数量检测（含 `<...variadic>` 至少 1 参）→ `MissingRequiredArgs`
      4. 多余位置参数检测（无 variadic 时超出声明长度）→ `UnusedArgs`
-   - 按 DSL 顺序绑定 `named_args` 与 `variadic_args` 构造 `Context`。
+   - 按 DSL 顺序绑定 `named_args` 与 `variadic_args` 构造 `Context`。标量读取方法（`Context::bool` / `string` / `int` / `double`）在选项重复形成非空 `Json::Array` 时采用 last-value-wins 取末元素，`Context::get` 与 `Context::strings` 保留完整数组。`CacError` 通过 `pub extend CacError with Show::{to_string}` 暴露 `err.to_string()` 点语法。
 4. **Stage 4（结果返回与动作分发）**：
    - 若 `run=true` 且命中命令绑定了 `action`，调用 `action(ctx)`；action 抛出的 `CacError` 原样透传，其他错误包装为 `CacError::ActionError(err.to_string())`。
    - 返回 `ParseOutcome::Matched(ctx)`。

@@ -1,4 +1,34 @@
 ///|
+fn is_negative_number_literal(s : String) -> Bool {
+  let chars = s.to_array()
+  if chars.length() < 2 || chars[0] != '-' {
+    return false
+  }
+  let mut idx = 1
+  let mut int_digits = 0
+  while idx < chars.length() && chars[idx] >= '0' && chars[idx] <= '9' {
+    int_digits += 1
+    idx += 1
+  }
+  if int_digits == 0 {
+    return false
+  }
+  if idx == chars.length() {
+    return true
+  }
+  if chars[idx] != '.' {
+    return false
+  }
+  idx += 1
+  let mut frac_digits = 0
+  while idx < chars.length() && chars[idx] >= '0' && chars[idx] <= '9' {
+    frac_digits += 1
+    idx += 1
+  }
+  frac_digits > 0 && idx == chars.length()
+}
+
+///|
 fn try_parse_safe_number(s : String) -> Double? {
   if s.is_empty() {
     return None
@@ -225,14 +255,31 @@ pub fn parse(
         let v = after_dashes[eq_idx + 1:].to_owned()
         (k, Some(v), true)
       }
-      None =>
+      None => {
+        let is_target_boolean = if dashes >= 2 {
+          booleans_set.contains(norm_flag_name)
+        } else {
+          let short_chars = after_dashes.to_array()
+          booleans_set.contains(
+            normalize(short_chars[short_chars.length() - 1].to_string()),
+          )
+        }
         if i + 1 < argv.length() &&
-          (!argv[i + 1].has_prefix("-") || argv[i + 1] == "-") {
+          (
+            !argv[i + 1].has_prefix("-") ||
+            argv[i + 1] == "-" ||
+            (
+              config.allow_negative_numbers &&
+              !is_target_boolean &&
+              is_negative_number_literal(argv[i + 1])
+            )
+          ) {
           i += 1
           (after_dashes, Some(argv[i]), false)
         } else {
           (after_dashes, None, false)
         }
+      }
     }
 
     if dashes >= 2 {

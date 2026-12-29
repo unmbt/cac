@@ -20,6 +20,7 @@ pub(all) struct ParseConfig {
   coerce_numbers : Bool
   camel_case : Bool
   expand_dot_paths : Bool
+  allow_negative_numbers : Bool
 }
 
 ///|
@@ -40,6 +41,7 @@ declare pub fn ParseConfig::new(
   coerce_numbers? : Bool,
   camel_case? : Bool,
   expand_dot_paths? : Bool,
+  allow_negative_numbers? : Bool,
 ) -> ParseConfig
 
 ///|

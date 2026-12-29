@@ -51,6 +51,7 @@ fn option_root_name(name : String) -> String {
 fn build_mri_config(
   options : Array[OptionDef],
   coerce_numbers : Bool,
+  allow_negative_numbers : Bool,
 ) -> @mri.ParseConfig {
   let alias_map : Map[String, Array[String]] = Map([])
   let booleans : Array[String] = []
@@ -99,6 +100,7 @@ fn build_mri_config(
     coerce_numbers~,
     camel_case=true,
     expand_dot_paths=false,
+    allow_negative_numbers~,
   )
 }
 
